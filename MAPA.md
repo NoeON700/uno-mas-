@@ -4,7 +4,7 @@ Estilo: HTML en un archivo y Python simple; textos en español. Copia el estilo 
 Ruta: este mapa → `notas/<sección>.md` → solo el código necesario.
 Al terminar: prueba, actualiza la nota (y este mapa si agregaste algo) y pregunta antes de guardar. Si la nota no coincide con el código, manda el código y corrígela.
 Conexiones: si cambias algo que aparece en una línea `Conecta →` de la nota, abre solo esa otra nota. Antes de terminar corre `python3 notas/revisar.py` y revisa lo que marque.
-Atajos (no lo hagas a mano): `python3 notas/h.py` + `c "cuenta"` calcular · `b palabra` buscar sección · `r` revisar conexiones · `d` crear diseños por tema · `s` categorías de habilidades, `s cat/sub` solo esas · `p` plantillas · `g`/`f`/`t` guardar plantilla, forma o tema. Sin letras muestra la ayuda. Antes de crear algo, mira `d` y `p`; el repertorio compartido está en NNA-Game-Studio-AI/repertorio/.
+Atajos (no lo hagas a mano): `python3 notas/h.py` + `c "cuenta"` calcular · `b palabra` buscar sección · `r` revisar conexiones · `d` crear diseños por tema · `s` categorías de habilidades, `s cat/sub` solo esas · `p` plantillas · `g`/`f`/`t` guardar plantilla, forma o tema. Sin letras muestra la ayuda. Antes de crear algo, mira `d` y `p`; el super taller (juegos, web y negocios por separado) está en NNA-Game-Studio-AI/talleres/; `z` lista piezas ya hechas, `z ?palabra` busca.
 Antes de crear: 1) reutiliza (`s`, `d`, `p`), 2) adapta, 3) combina (`x`, `m`), 4) solo si nada sirve, crea uno nuevo y regístralo. Aplica a diseño, web y código.
 Resumen final (siempre, 4 líneas): hecho · dónde (sección) · falta · frase para pedirlo en el próximo chat. Si se guarda, anota lo que falta en la nota como `Pendiente:`.
 

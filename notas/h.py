@@ -18,22 +18,27 @@ m salida.svg altura=1.1 musculo=1.3 torso= brazos= piernas= cabezon= tam=
                           color=#c33 piel=#eab cabeza=forma quieto=1
                           personaje: mismo cuerpo y mismo paso, con variantes
 x destino plantilla1 plantilla2.. k=v   combinar plantillas en un archivo
-Repertorio compartido: repo NNA-Game-Studio-AI, carpeta repertorio/."""
-import ast, glob, json, os, random, re, subprocess, sys
+z | z cat | z cat/grupo    piezas ya hechas (2d, 3d, web, negocios); z ?palabra busca en todas
+e juegos|web|negocios carpeta      exportar un solo taller (más lo común), para entregarlo aparte
+g, f, t, k aceptan al final taller=juegos|web|negocios|comun (por defecto comun)
+Super taller compartido: repo NNA-Game-Studio-AI, carpeta talleres/."""
+import ast, glob, json, os, random, re, shutil, subprocess, sys
 import xml.etree.ElementTree as ET
 from decimal import Decimal, DivisionByZero, InvalidOperation
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def buscar_repertorio():
-    """El compartido (NNA-Game-Studio-AI/repertorio) si está clonado; si no, uno local."""
+    """El compartido (NNA-Game-Studio-AI/talleres) si está clonado; si no, uno local."""
+    if os.path.isfile(os.path.join(RAIZ, 'talleres', 'EXPORTADO')):
+        return os.path.join(RAIZ, 'talleres'), True
     for d in [RAIZ] + sorted(glob.glob(os.path.join(os.path.dirname(RAIZ), '*'))):
-        r = os.path.join(d, 'repertorio')
+        r = os.path.join(d, 'talleres')
         if os.path.basename(d).lower() == 'nna-game-studio-ai' and os.path.isdir(r) and not os.path.islink(r):
             return r, True
-    return os.path.join(RAIZ, 'notas', '.repertorio'), False
+    return os.path.join(RAIZ, 'notas', '.talleres'), False
 
 REP, COMPARTIDO = buscar_repertorio()
-CARPETA = os.path.join(REP, 'plantillas')
+TALLERES = ('comun', 'juegos', 'web', 'negocios')
 
 def fin(msg):
     sys.exit('Error: ' + msg)
@@ -70,22 +75,24 @@ def dentro(ruta):
     return p
 
 def listar(tipo):
-    """nombre -> ruta, dentro del repertorio."""
-    c = os.path.join(REP, tipo)
-    if not os.path.isdir(c): return {}
-    return {n: os.path.join(c, n) for n in sorted(os.listdir(c))
-            if os.path.isfile(os.path.join(c, n)) and not os.path.islink(os.path.join(c, n))}
+    """nombre -> ruta, juntando todos los talleres."""
+    out = {}
+    for f in sorted(glob.glob(os.path.join(REP, '*', tipo, '*'))):
+        if os.path.isfile(f) and not os.path.islink(f): out.setdefault(os.path.basename(f), f)
+    return out
 
 def aviso():
     if not COMPARTIDO:
         print('Ojo: repertorio compartido no disponible; agrega el repo NNA-Game-Studio-AI. Se usa uno local.')
 
-def guardar(tipo, nombre, texto):
-    destino = os.path.join(REP, tipo, nombre_ok(nombre))
+def guardar(tipo, nombre, texto, taller='comun'):
+    if taller not in TALLERES: fin('taller: juegos, web, negocios o comun')
+    if nombre_ok(nombre) in listar(tipo): fin('ya existe; usa otro nombre')
+    destino = os.path.join(REP, taller, tipo, nombre)
     if os.path.exists(destino): fin('ya existe; usa otro nombre')
     os.makedirs(os.path.dirname(destino), exist_ok=True)
     open(destino, 'x').write(texto)
-    print('Guardado en repertorio: %s/%s (súbelo solo si el usuario dice que sí)' % (tipo, nombre))
+    print('Guardado en taller %s: %s/%s (súbelo solo si el usuario dice que sí)' % (taller, tipo, nombre))
 
 COLOR = r'#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?'
 
@@ -203,6 +210,9 @@ def combinar(destino, resto):
 def main(a):
     if not a: return print(__doc__)
     cmd, a = a[0], a[1:]
+    taller = 'comun'
+    if cmd in ('g', 'f', 't', 'k') and a and a[-1].startswith('taller='):
+        taller, a = a[-1][7:], a[:-1]
     if cmd == 'c' and a:
         print(calcular(' '.join(a)))
     elif cmd == 'b' and a:
@@ -233,7 +243,7 @@ def main(a):
         if re.search(r'(sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|sb_secret_|-----BEGIN [A-Z ]*PRIVATE KEY)', texto):
             fin('parece traer una clave secreta')
         aviso()
-        guardar('plantillas', a[0], texto)
+        guardar('plantillas', a[0], texto, taller)
     elif cmd == 'd' and not a:
         aviso()
         print('temas: ' + ', '.join(n[:-5] for n in listar('temas')))
@@ -246,19 +256,19 @@ def main(a):
         for x in o['forma'].split(',') + ([o['uno']] if o.get('uno') else []):
             if x + '.svg' not in listar('formas'): fin('no existe la forma ' + x)
         aviso()
-        guardar('temas', nombre_ok(a[0]) + '.json', json.dumps(o) + '\n')
+        guardar('temas', nombre_ok(a[0]) + '.json', json.dumps(o) + '\n', taller)
     elif cmd == 'f' and len(a) == 2:
         limpio = forma_segura(open(dentro(a[1])).read())
         aviso()
-        guardar('formas', nombre_ok(a[0]) + '.svg', limpio + '\n')
+        guardar('formas', nombre_ok(a[0]) + '.svg', limpio + '\n', taller)
     elif cmd == 'm' and a:
         personaje(a[0], a[1:])
     elif cmd == 'x' and len(a) >= 2:
         combinar(a[0], a[1:])
     elif cmd == 's':
         aviso()
-        base = os.path.join(REP, 'habilidades')
-        todas = {os.path.relpath(f, base)[:-5]: f for f in sorted(glob.glob(os.path.join(base, '*', '*', '*.json'))) if not os.path.islink(f)}
+        todas = {f.split(os.sep + 'habilidades' + os.sep)[1][:-5].replace(os.sep, '/'): f
+                 for f in sorted(glob.glob(os.path.join(REP, '*', 'habilidades', '*', '*', '*.json'))) if not os.path.islink(f)}
         if not a:
             cats = {}
             for n in todas:
@@ -282,7 +292,43 @@ def main(a):
         if set(o) != {'que', 'donde', 'sirve'} or not all(o.values()): fin('faltan que=, donde= o sirve=')
         o['sirve'] = o['sirve'].split(',')
         aviso()
-        guardar(os.path.join('habilidades', nombre_ok(partes[0]), nombre_ok(partes[1])), nombre_ok(partes[2]) + '.json', json.dumps(o, ensure_ascii=False) + '\n')
+        cat = os.path.join('habilidades', nombre_ok(partes[0]), nombre_ok(partes[1]))
+        if taller not in TALLERES: fin('taller: juegos, web, negocios o comun')
+        destino = os.path.join(REP, taller, cat, nombre_ok(partes[2]) + '.json')
+        if os.path.exists(destino): fin('ya existe; usa otro nombre')
+        os.makedirs(os.path.dirname(destino), exist_ok=True)
+        open(destino, 'x').write(json.dumps(o, ensure_ascii=False) + '\n')
+        print('Guardado en taller %s: %s (súbelo solo si el usuario dice que sí)' % (taller, a[0]))
+    elif cmd == 'z':
+        aviso()
+        grupos = {}
+        for f in sorted(glob.glob(os.path.join(REP, '*', 'piezas', '*', '*.txt'))):
+            if not os.path.islink(f):
+                grupos['/'.join(f.split(os.sep)[-2:])[:-4]] = f
+        def lineas(f): return open(f).read().splitlines()
+        q = a[0].lower() if a else ''
+        if not q:
+            cats = {}
+            for n, f in grupos.items(): cats.setdefault(n.split('/')[0], []).append(len(lineas(f)) - 1)
+            print('\n'.join('%s: %d grupos, %d piezas' % (c, len(v), sum(v)) for c, v in cats.items()) or 'No hay catálogo de piezas.')
+        elif q.startswith('?') and len(q) > 1:
+            hay = ['%s | %s' % (n, l) for n, f in grupos.items() for l in lineas(f)[1:] if q[1:] in l.lower()]
+            print('\n'.join(hay[:40]) or 'Sin coincidencias.')
+            if len(hay) > 40: print('... y %d más; usa una palabra más precisa' % (len(hay) - 40))
+        elif q in grupos: print('\n'.join(lineas(grupos[q])))
+        else:
+            sub = ['%s: %d' % (n, len(lineas(f)) - 1) for n, f in grupos.items() if n.startswith(q + '/')]
+            print('\n'.join(sub) or fin('no existe; mira: h.py z'))
+    elif cmd == 'e' and len(a) == 2:
+        if a[0] not in TALLERES[1:]: fin('e juegos|web|negocios carpeta')
+        salida = os.path.realpath(a[1])
+        if os.path.exists(salida): fin('la carpeta ya existe')
+        for t in ('comun', a[0]):
+            shutil.copytree(os.path.join(REP, t), os.path.join(salida, 'talleres', t), ignore=lambda d, n: [x for x in n if os.path.islink(os.path.join(d, x))])
+        os.makedirs(os.path.join(salida, 'notas'))
+        shutil.copy(os.path.abspath(__file__), os.path.join(salida, 'notas', 'h.py'))
+        open(os.path.join(salida, 'talleres', 'EXPORTADO'), 'w').write(a[0] + '\n')
+        print('Exportado el taller de %s en %s. Revisa derechos de cada elemento antes de venderlo.' % (a[0], a[1]))
     else:
         print(__doc__)
 
