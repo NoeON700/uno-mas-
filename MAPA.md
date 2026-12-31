@@ -1,3 +1,4 @@
+RESPALDO: lee ARCHIVO.md antes de trabajar aquí.
 # Tarjeta UNO MÁS y plantillas para clientes
 Este repositorio es PÚBLICO. No guardar datos privados. salida/ se genera con crear_cliente.py.
 Estilo: HTML en un archivo y Python simple; textos en español. Copia el estilo del archivo que edites.
