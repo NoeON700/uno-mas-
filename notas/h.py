@@ -11,6 +11,13 @@ d tema salida.svg         crear diseño. Opcional: forma=hoja,flor colores=#f90,
                           fondo=#fff uno=gorro n=40 ancho=800 alto=600 semilla=1
 t nombre forma=.. colores=..  guardar tema nuevo (fondo= y uno= opcionales)
 f nombre forma.svg        guardar forma nueva (lienzo 0 0 100 100, color currentColor)
+s                         categorías de habilidades
+s cat | cat/sub | palabra solo las habilidades de eso
+k cat/sub/nombre que=".." donde=repo:ruta sirve=repo/cat/sub,..   registrar habilidad
+m salida.svg altura=1.1 musculo=1.3 torso= brazos= piernas= cabezon= tam=
+                          color=#c33 piel=#eab cabeza=forma quieto=1
+                          personaje: mismo cuerpo y mismo paso, con variantes
+x destino plantilla1 plantilla2.. k=v   combinar plantillas en un archivo
 Repertorio compartido: repo NNA-Game-Studio-AI, carpeta repertorio/."""
 import ast, glob, json, os, random, re, subprocess, sys
 import xml.etree.ElementTree as ET
@@ -140,6 +147,59 @@ def nombre_ok(n):
     if not re.fullmatch(r'\w[\w.-]*', n): fin('nombre con letras, números, punto o guion')
     return n
 
+def personaje(destino, pares):
+    o = {'altura': '1', 'musculo': '1', 'color': '#3f51b5', 'piel': '#e0a878', 'cabeza': '', 'quieto': '0',
+         'torso': '', 'brazos': '', 'piernas': '', 'cabezon': '1', 'tam': '1'}
+    for par in pares:
+        k, _, v = par.partition('=')
+        if k not in o: fin('opción desconocida: ' + k)
+        o[k] = v
+    # cada parte hereda musculo si no se indica
+    for k in ('torso', 'brazos', 'piernas'):
+        o[k] = o[k] or o['musculo']
+    for k in ('altura', 'musculo', 'torso', 'brazos', 'piernas', 'cabezon', 'tam'):
+        if not re.fullmatch(r'\d+(\.\d+)?', o[k]) or not .5 <= float(o[k]) <= 2: fin(k + ' entre 0.5 y 2')
+    if not all(re.fullmatch(COLOR, o[k]) for k in ('color', 'piel')): fin('colores como #ff9900')
+    alto, c, piel = float(o['altura']), o['color'], o['piel']
+    def miembro(x, y, largo, grosor, color, fase):
+        anim = '' if o['quieto'] == '1' else ('<animateTransform attributeName="transform" type="rotate" values="%d %d %d;%d %d %d;%d %d %d" dur="0.9s" repeatCount="indefinite"/>'
+               % (fase, x, y, -fase, x, y, fase, x, y))
+        return '<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="%.1f" stroke-linecap="round">%s</line>' % (x, y, x, y + largo, color, grosor, anim)
+    if o['cabeza']:
+        f = listar('formas').get(o['cabeza'] + '.svg') or fin('no existe la forma ' + o['cabeza'])
+        cabeza = '<g color="%s" transform="translate(76 22) scale(0.48)">%s</g>' % (piel, forma_segura(open(f).read()))
+    else:
+        cabeza = '<circle cx="100" cy="48" r="22" fill="%s"/>' % piel
+    # la cabeza no se deforma al cambiar la altura
+    cabeza = '<g transform="translate(100 48) scale(1 %.3f) translate(-100 -48)">%s</g>' % (1 / alto, cabeza)
+    cabeza = '<g transform="translate(100 70) scale(%s) translate(-100 -70)">%s</g>' % (o['cabezon'], cabeza)
+    ancho = 17 * float(o['torso'])
+    partes = [miembro(100, 150, 70, 14 * float(o['piernas']), '#37474f', -25), miembro(100, 82, 56, 10 * float(o['brazos']), piel, 30),
+              '<rect x="%.1f" y="72" width="%.1f" height="84" rx="14" fill="%s"/>' % (100 - ancho, 2 * ancho, c),
+              miembro(100, 150, 70, 14 * float(o['piernas']), '#455a64', 25), miembro(100, 82, 56, 10 * float(o['brazos']), piel, -30), cabeza]
+    # la altura escala desde los pies (y=227), así el paso es el mismo
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -200 200 440" width="%d" height="%d">\n'
+           '<g transform="translate(100 227) scale(1 %.2f) translate(-100 -227)">\n%s\n</g>\n</svg>\n') % (200 * float(o['tam']), 440 * float(o['tam']), alto, '\n'.join(partes))
+    escribir(destino, svg)
+
+def escribir(destino, texto):
+    p = dentro(destino)
+    if os.path.exists(p): fin('el destino ya existe; no se sobrescribe')
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    open(p, 'x').write(texto)
+    print('Creado: ' + destino)
+
+def combinar(destino, resto):
+    nombres = [x for x in resto if '=' not in x]
+    if not nombres: fin('indica al menos una plantilla')
+    hay = listar('plantillas')
+    texto = '\n'.join(open(hay.get(n) or fin('no existe la plantilla ' + n)).read().rstrip('\n') for n in nombres) + '\n'
+    for par in resto:
+        if '=' in par:
+            k, _, v = par.partition('=')
+            texto = texto.replace('{{%s}}' % k, v)
+    escribir(destino, texto)
+
 def main(a):
     if not a: return print(__doc__)
     cmd, a = a[0], a[1:]
@@ -191,6 +251,38 @@ def main(a):
         limpio = forma_segura(open(dentro(a[1])).read())
         aviso()
         guardar('formas', nombre_ok(a[0]) + '.svg', limpio + '\n')
+    elif cmd == 'm' and a:
+        personaje(a[0], a[1:])
+    elif cmd == 'x' and len(a) >= 2:
+        combinar(a[0], a[1:])
+    elif cmd == 's':
+        aviso()
+        base = os.path.join(REP, 'habilidades')
+        todas = {os.path.relpath(f, base)[:-5]: f for f in sorted(glob.glob(os.path.join(base, '*', '*', '*.json'))) if not os.path.islink(f)}
+        if not a:
+            cats = {}
+            for n in todas:
+                c, sub, _ = n.split('/')
+                cats.setdefault(c, set()).add(sub)
+            print('\n'.join('%s: %s' % (c, ', '.join(sorted(v))) for c, v in cats.items()) or 'Aún no hay habilidades.')
+            return
+        busca = a[0].lower().strip('/')
+        # primero por categoría; si no es una categoría, por palabra o proyecto
+        hay = {n: f for n, f in todas.items() if (n + '/').startswith(busca + '/')}
+        for n, f in (hay or todas).items():
+            o = json.load(open(f))
+            if hay or busca in ' '.join([n, o['que'], *o['sirve']]).lower():
+                hay[n] = f
+                print('%s: %s | código: %s | sirve en: %s' % (n, o['que'], o['donde'], ', '.join(o['sirve'])))
+        if not hay: print('Ninguna habilidad registrada para eso; créala solo si hace falta y regístrala con k.')
+    elif cmd == 'k' and len(a) == 4:
+        partes = a[0].split('/')
+        if len(partes) != 3: fin('nombre como categoria/subseccion/nombre')
+        o = dict(x.partition('=')[::2] for x in a[1:])
+        if set(o) != {'que', 'donde', 'sirve'} or not all(o.values()): fin('faltan que=, donde= o sirve=')
+        o['sirve'] = o['sirve'].split(',')
+        aviso()
+        guardar(os.path.join('habilidades', nombre_ok(partes[0]), nombre_ok(partes[1])), nombre_ok(partes[2]) + '.json', json.dumps(o, ensure_ascii=False) + '\n')
     else:
         print(__doc__)
 

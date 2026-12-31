@@ -19,7 +19,7 @@ def secciones():
     for n in glob.glob(os.path.join(RAIZ, 'notas', '*', '*.md')):
         nombre = os.path.relpath(n, os.path.join(RAIZ, 'notas'))[:-3]
         for l in open(n).read().splitlines()[1:]:
-            if not l or l.startswith(('Ojo', 'Conecta')):
+            if not l or l.startswith(('Ojo', 'Conecta', 'Pendiente')):
                 continue
             ruta = l.split(' (')[0].split(': ')[0]
             for p in glob.glob(os.path.join(RAIZ, ruta.replace('$', '[$]'))):
